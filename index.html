@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WebR聊天室</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:#f5f5f5;color:#333;height:100vh;display:flex;justify-content:center;align-items:center}
+#app{width:100%;max-width:600px;height:100vh;max-height:720px;background:#fff;border:1px solid #e0e0e0;display:flex;flex-direction:column;box-shadow:0 2px 12px rgba(0,0,0,0.08)}
+.header{padding:16px 20px;border-bottom:1px solid #e0e0e0;font-size:16px;font-weight:600;display:flex;justify-content:space-between;align-items:center}
+.header span{font-weight:400;font-size:12px;color:#999}
+.messages{flex:1;overflow-y:auto;padding:16px 20px}
+.msg{margin-bottom:12px;display:flex;flex-direction:column}
+.msg .meta{font-size:12px;color:#999;margin-bottom:2px}
+.msg .bubble{display:inline-block;padding:8px 14px;border-radius:8px;font-size:14px;line-height:1.5;max-width:85%;word-break:break-word;background:#f0f0f0;align-self:flex-start}
+.msg.me .bubble{background:#007aff;color:#fff;align-self:flex-end}
+.msg.me{align-items:flex-end}
+.msg.system{align-items:center}
+.msg.system .bubble{background:transparent;color:#999;font-size:12px;padding:4px 8px}
+.input-area{display:flex;padding:12px 16px;border-top:1px solid #e0e0e0;gap:8px}
+.input-area input{flex:1;padding:10px 14px;border:1px solid #ddd;border-radius:6px;font-size:14px;outline:none;transition:border-color .2s}
+.input-area input:focus{border-color:#007aff}
+.input-area button{padding:10px 20px;background:#007aff;color:#fff;border:none;border-radius:6px;font-size:14px;cursor:pointer;transition:opacity .2s}
+.input-area button:hover{opacity:.85}
+.input-area button:disabled{opacity:.4;cursor:not-allowed}
+.name-input{position:fixed;inset:0;background:rgba(0,0,0,.4);display:flex;justify-content:center;align-items:center;z-index:100}
+.name-box{background:#fff;padding:32px;border-radius:12px;width:320px;text-align:center}
+.name-box h2{font-size:18px;margin-bottom:16px}
+.name-box input{width:100%;padding:10px 14px;border:1px solid #ddd;border-radius:6px;font-size:14px;outline:none;margin-bottom:12px}
+.name-box input:focus{border-color:#007aff}
+.name-box button{width:100%;padding:10px;background:#007aff;color:#fff;border:none;border-radius:6px;font-size:14px;cursor:pointer}
+.name-box button:hover{opacity:.85}
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="header">
+      WebR聊天室
+    <span id="status">未连接</span>
+  </div>
+  <div class="messages" id="messages"></div>
+  <div class="input-area">
+    <input id="input" type="text" placeholder="输入消息..." disabled>
+    <button id="sendBtn" disabled>发送</button>
+  </div>
+</div>
+
+<div class="name-input" id="nameModal">
+  <div class="name-box">
+    <h2>加入聊天室</h2>
+    <input id="nameInput" type="text" placeholder="输入你的昵称" maxlength="20">
+    <button id="joinBtn">加入</button>
+  </div>
+</div>
+
+<script>
+const USERNAME_KEY = 'chat_username';
+let username = localStorage.getItem(USERNAME_KEY);
+let es = null;
+
+function showMsg(msg, isMe) {
+  const el = document.getElementById('messages');
+  const div = document.createElement('div');
+  div.className = 'msg' + (isMe ? ' me' : '');
+  if (msg.username === 'system') {
+    div.className = 'msg system';
+  }
+  const time = new Date(msg.timestamp).toLocaleTimeString();
+  let meta = '';
+  if (msg.username !== 'system') {
+    meta = `<div class="meta">${escHtml(msg.username)} · ${time}</div>`;
+  }
+  div.innerHTML = meta + `<div class="bubble">${escHtml(msg.content)}</div>`;
+  el.appendChild(div);
+  el.scrollTop = el.scrollHeight;
+}
+
+function escHtml(s) {
+  const d = document.createElement('div');
+  d.textContent = s;
+  return d.innerHTML;
+}
+
+function connectSSE() {
+  if (es) es.close();
+  es = new EventSource('/api/chat/sse');
+  document.getElementById('status').textContent = '已连接';
+  es.onmessage = e => {
+    try {
+      const msg = JSON.parse(e.data);
+      showMsg(msg, msg.username === username);
+    } catch(_) {}
+  };
+  es.onerror = () => {
+    document.getElementById('status').textContent = '已断开';
+  };
+}
+
+async function loadHistory() {
+  try {
+    const res = await fetch('/api/chat/history');
+    const msgs = await res.json();
+    msgs.forEach(m => showMsg(m, m.username === username));
+  } catch(_) {}
+}
+
+async function sendMsg() {
+  const input = document.getElementById('input');
+  const btn = document.getElementById('sendBtn');
+  const content = input.value.trim();
+  if (!content) return;
+  input.disabled = true; btn.disabled = true;
+  try {
+    await fetch('/api/chat/send', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({username, content})
+    });
+    input.value = '';
+  } catch(_) {}
+  input.disabled = false; btn.disabled = false;
+  input.focus();
+}
+
+// --- Init ---
+if (username) {
+  document.getElementById('nameModal').style.display = 'none';
+  document.getElementById('input').disabled = false;
+  document.getElementById('sendBtn').disabled = false;
+  loadHistory();
+  connectSSE();
+}
+
+document.getElementById('joinBtn').onclick = () => {
+  const name = document.getElementById('nameInput').value.trim();
+  if (!name) return;
+  username = name;
+  localStorage.setItem(USERNAME_KEY, username);
+  document.getElementById('nameModal').style.display = 'none';
+  document.getElementById('input').disabled = false;
+  document.getElementById('sendBtn').disabled = false;
+  loadHistory();
+  connectSSE();
+};
+
+document.getElementById('nameInput').onkeydown = e => {
+  if (e.key === 'Enter') document.getElementById('joinBtn').click();
+};
+
+document.getElementById('sendBtn').onclick = sendMsg;
+document.getElementById('input').onkeydown = e => {
+  if (e.key === 'Enter') sendMsg();
+};
+</script>
+</body>
+</html>
