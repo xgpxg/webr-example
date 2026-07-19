@@ -4,6 +4,6 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
-webr = {path = "/home/wxg/work/project/webr", features = ["sqlite"]}
+webr = { path = "/home/wxg/work/project/webr", features = ["auto-init", "sqlite"] }
 serde = { version = "1", features = ["derive"] }
 tokio-stream = { version = "0.1", features = ["sync"] }

@@ -28,18 +28,18 @@ impl ChatController {
     #[post("/api/chat/send")]
     async fn send(
         &self,
-        webr::Json(body): webr::Json<SendMessageRequest>,
-    ) -> webr::Result<webr::Json<crate::db::Message>> {
+        Json(body): Json<SendMessageRequest>,
+    ) -> Result<Json<crate::db::Message>> {
         let msg = self
             .chat_service
             .send_message(&body.username, &body.content)
             .await?;
-        Ok(webr::Json(msg))
+        Ok(Json(msg))
     }
 
     #[get("/api/chat/history")]
-    async fn history(&self) -> webr::Result<webr::Json<Vec<crate::db::Message>>> {
+    async fn history(&self) -> Result<Json<Vec<crate::db::Message>>> {
         let messages = self.chat_service.get_history().await?;
-        Ok(webr::Json(messages))
+        Ok(Json(messages))
     }
 }
