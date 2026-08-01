@@ -1,5 +1,5 @@
 use webr::prelude::*;
-
+use crate::entity::message::Message;
 use crate::service::ChatService;
 
 #[derive(serde::Deserialize)]
@@ -29,7 +29,7 @@ impl ChatController {
     async fn send(
         &self,
         Json(body): Json<SendMessageRequest>,
-    ) -> Result<Json<crate::db::Message>> {
+    ) -> Result<Json<Message>> {
         let msg = self
             .chat_service
             .send_message(&body.username, &body.content)
@@ -38,7 +38,7 @@ impl ChatController {
     }
 
     #[get("/api/chat/history")]
-    async fn history(&self) -> Result<Json<Vec<crate::db::Message>>> {
+    async fn history(&self) -> Result<Json<Vec<Message>>> {
         let messages = self.chat_service.get_history().await?;
         Ok(Json(messages))
     }

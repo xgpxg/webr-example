@@ -5,7 +5,7 @@ use tokio::sync::broadcast;
 use tokio_stream::StreamExt;
 use tokio_stream::wrappers::BroadcastStream;
 
-use crate::db;
+use crate::entity::message::Message;
 
 /// SSE broadcast channel holder. Registered as a DI component.
 pub struct ChatRoom {
@@ -28,18 +28,18 @@ impl Component for ChatRoom {
 
 #[component]
 pub struct ChatService {
-    pool: Inject<webr::db::DbPool>,
+    pool: Inject<db::DbPool>,
     chat_room: Inject<ChatRoom>,
 }
 
 impl ChatService {
-    pub async fn send_message(&self, username: &str, content: &str) -> Result<db::Message> {
+    pub async fn send_message(&self, username: &str, content: &str) -> Result<Message> {
         let now = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .unwrap()
             .as_millis() as i64;
 
-        let msg = db::Message {
+        let msg = Message {
             id: None,
             username: Some(username.to_string()),
             content: Some(content.to_string()),
@@ -53,8 +53,8 @@ impl ChatService {
         Ok(msg)
     }
 
-    pub async fn get_history(&self) -> Result<Vec<db::Message>> {
-        db::Message::find_all_ordered(&self.pool).await
+    pub async fn get_history(&self) -> Result<Vec<Message>> {
+        Message::find_all_ordered(&self.pool).await
     }
 
     pub fn subscribe(&self) -> SseResponse {
